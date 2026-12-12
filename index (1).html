@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الحضور بالـ QR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--tx:#1b1f2a;--mut:#6b7280;--ac:#4f46e5;--acx:#fff;--ok:#16a34a;--bad:#dc2626;--bd:#e5e7eb;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#12141c;--card:#1c1f2b;--tx:#eef0f6;--mut:#9aa1b2;--ac:#818cf8;--acx:#12141c;--ok:#4ade80;--bad:#f87171;--bd:#2b2f3f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:8px 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:12px}
+input{width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;margin-bottom:10px}
+label.chk{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+label.chk input{width:auto;margin:0}
+.btn{width:100%;padding:12px;border:0;border-radius:10px;background:var(--ac);color:var(--acx);font:inherit;font-weight:600;cursor:pointer}
+.btn.sec{background:transparent;color:var(--mut);border:1px solid var(--bd);margin-top:10px}
+.lnk{background:none;border:0;color:var(--ac);font:inherit;cursor:pointer;margin-top:8px;width:100%}
+#qr{display:flex;justify-content:center;padding:14px;background:#fff;border-radius:12px;width:max-content;max-width:100%;margin:0 auto}
+.code{text-align:center;font-size:1.3rem;letter-spacing:.2em;margin:10px 0 2px;font-weight:700;direction:ltr}
+.mut{color:var(--mut);text-align:center;margin:2px 0 8px;font-size:.9rem}
+.bar{height:6px;background:var(--bd);border-radius:3px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--ac);width:100%;transition:width 1s linear}
+ul{list-style:none;margin:8px 0 0;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--bd)}
+li small{color:var(--mut);display:block;direction:ltr;text-align:right}
+li .x{background:none;border:0;color:var(--bad);cursor:pointer;font-size:1.1rem}
+.warn{color:var(--bad);font-size:.8rem}
+.ok{color:var(--ok);font-weight:600;text-align:center}
+.err{color:var(--bad);text-align:center}
+#cam{width:100%;border-radius:12px;margin-top:10px;background:#000;max-height:320px;object-fit:cover}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>📋 تسجيل الحضور</h1>
+
+<section id="auth" hidden>
+  <div class="card">
+    <input id="aName" placeholder="الاسم الكامل" hidden>
+    <input id="aEmail" type="email" placeholder="البريد الإلكتروني" dir="ltr">
+    <input id="aPass" type="password" placeholder="كلمة المرور (6 أحرف على الأقل)" dir="ltr">
+    <button class="btn" id="aGo"></button>
+    <button class="lnk" id="aSw"></button>
+    <button class="lnk" id="aForgot">نسيت كلمة المرور؟</button>
+    <p id="aMsg" class="err"></p>
+  </div>
+</section>
+
+<section id="verify" hidden>
+  <div class="card">
+    <p>أرسلنا رابط تأكيد إلى <b id="vMail" dir="ltr"></b>. افتح بريدك واضغط على الرابط (تفقّد مجلد الرسائل غير المرغوبة).</p>
+    <button class="btn" id="vCheck">لقد أكدتُ البريد</button>
+    <button class="lnk" id="vResend">إعادة إرسال الرابط</button>
+    <button class="lnk" id="vOut">رجوع</button>
+    <p id="vMsg" class="err"></p>
+  </div>
+</section>
+
+<section id="app" hidden>
+  <div class="mut" id="who"></div>
+
+  <section id="teacher" hidden>
+    <div class="card" id="setup">
+      <input id="title" placeholder="اسم المحاضرة">
+      <label class="chk"><input type="checkbox" id="geo" checked> التحقق من الموقع (ضمن 150 متر)</label>
+      <button class="btn" id="start">بدء المحاضرة وعرض الـ QR</button>
+      <p id="tMsg" class="err"></p>
+    </div>
+    <div id="live" hidden>
+      <div class="card">
+        <div id="qr"></div>
+        <div class="mut">كود المحاضرة</div><div class="code" id="sidv"></div>
+        <div class="mut">الكود المتغير</div><div class="code" id="tokv"></div>
+        <div class="bar"><i id="pb"></i></div>
+      </div>
+      <div class="card">
+        <b>الحاضرون: <span id="cnt">0</span></b>
+        <ul id="list"></ul>
+        <button class="btn sec" id="end">إنهاء المحاضرة</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="student" hidden>
+    <div class="card">
+      <input id="jsid" placeholder="كود المحاضرة" inputmode="numeric" maxlength="6" dir="ltr">
+      <input id="jtok" placeholder="الكود المتغير" inputmode="numeric" maxlength="6" dir="ltr">
+      <button class="btn" id="join">تسجيل حضوري</button>
+      <p id="msg"></p>
+      <button class="btn sec" id="camBtn" type="button">📷 فتح الكاميرا لمسح الـ QR</button>
+      <video id="cam" playsinline muted hidden></video>
+    </div>
+    <button class="lnk" id="tBtn" type="button">أنا أستاذ</button>
+    <div class="card" id="tBox" hidden>
+      <input id="tCode" placeholder="كود الأساتذة" dir="ltr">
+      <button class="btn" id="tOk" type="button">تفعيل حساب الأستاذ</button>
+      <p id="tErr" class="err"></p>
+    </div>
+  </section>
+  <button class="lnk" id="out">تسجيل الخروج</button>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,setPersistence,inMemoryPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,updateProfile,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,collection,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+/* ===== ضع إعدادات مشروعك هنا (Firebase Console ▸ Project settings ▸ Your apps) ===== */
+const firebaseConfig={
+  apiKey:"AIzaSyBwFskUIJ0hLQApo0RTdH-4rWUsOVgCBCU",
+  authDomain:"qr-attendance-2481b.firebaseapp.com",
+  projectId:"qr-attendance-2481b",
+  storageBucket:"qr-attendance-2481b.firebasestorage.app",
+  messagingSenderId:"982516809274",
+  appId:"1:982516809274:web:c527ee6f79b72335573f03"
+};
+/* ======================================================================================= */
+
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+await setPersistence(auth,inMemoryPersistence); // يطلب الدخول بالبريد وكلمة المرور في كل مرة
+const $=id=>document.getElementById(id);
+const rnd6=()=>String(Math.floor(100000+Math.random()*900000));
+const dev=(()=>{try{let d=localStorage.getItem("dev");if(!d){d=Math.random().toString(36).slice(2,12);localStorage.setItem("dev",d)}return d}catch(e){return Math.random().toString(36).slice(2,12)}})();
+let mode="login",user=null,isTeacher=false,sid=null,cur={tok:"",prev:""},timer=null,left=10,unsub=null,stream=null,raf=null;
+const show=n=>["auth","verify","app"].forEach(x=>$(x).hidden=x!==n);
+
+/* ---------- المصادقة ---------- */
+function authUI(){
+  $("aName").hidden=mode!=="reg";
+  $("aGo").textContent=mode==="reg"?"إنشاء حساب":"تسجيل الدخول";
+  $("aSw").textContent=mode==="reg"?"لدي حساب؟ سجّل الدخول":"ليس لدي حساب؟ أنشئ حسابًا";
+  $("aForgot").hidden=mode==="reg";
+  show("auth");
+}
+$("aSw").onclick=()=>{mode=mode==="reg"?"login":"reg";$("aMsg").textContent="";authUI()};
+const errTxt=e=>({"auth/email-already-in-use":"هذا البريد مسجّل مسبقًا","auth/invalid-credential":"البريد أو كلمة المرور غير صحيحة","auth/invalid-email":"بريد غير صالح","auth/weak-password":"كلمة المرور ضعيفة","auth/too-many-requests":"محاولات كثيرة، انتظر قليلًا"}[e.code]||"حدث خطأ، حاول مرة أخرى");
+$("aGo").onclick=async()=>{
+  const m=$("aMsg"),email=$("aEmail").value.trim(),pw=$("aPass").value;m.textContent="";
+  try{
+    if(mode==="reg"){
+      const name=$("aName").value.trim();if(!name){m.textContent="اكتب اسمك";return}
+      const c=await createUserWithEmailAndPassword(auth,email,pw);
+      await updateProfile(c.user,{displayName:name});
+      await sendEmailVerification(c.user);
+    }else await signInWithEmailAndPassword(auth,email,pw);
+    user=auth.currentUser;await afterAuth();
+  }catch(e){m.textContent=errTxt(e)}
+};
+$("aForgot").onclick=async()=>{
+  const email=$("aEmail").value.trim(),m=$("aMsg");
+  if(!email){m.textContent="اكتب بريدك أولًا";return}
+  try{await sendPasswordResetEmail(auth,email);m.className="ok";m.textContent="أُرسل رابط إعادة التعيين إن كان البريد مسجّلًا"}catch(e){m.className="err";m.textContent=errTxt(e)}
+};
+async function afterAuth(){
+  await user.reload();user=auth.currentUser;
+  if(!user.emailVerified){$("vMail").textContent=user.email;show("verify");return}
+  await user.getIdToken(true);
+  try{isTeacher=(await getDoc(doc(db,"teachers",user.email.toLowerCase()))).exists()}catch(e){isTeacher=false}
+  $("who").textContent=user.displayName+" · "+user.email;
+  $("teacher").hidden=!isTeacher;$("student").hidden=isTeacher;
+  show("app");fromHash();
+}
+$("vCheck").onclick=async()=>{await afterAuth();if(!user.emailVerified)$("vMsg").textContent="لم يتم التأكيد بعد"};
+$("vResend").onclick=async()=>{try{await sendEmailVerification(user);$("vMsg").className="ok";$("vMsg").textContent="تم إرسال الرابط"}catch(e){$("vMsg").className="err";$("vMsg").textContent=errTxt(e)}};
+async function logout(){if(timer)await endSession();stopCam();await signOut(auth);mode="login";authUI()}
+$("out").onclick=logout;$("vOut").onclick=logout;
+
+/* ---------- الأستاذ ---------- */
+const getPos=()=>new Promise((res,rej)=>{if(!navigator.geolocation)return rej();navigator.geolocation.getCurrentPosition(p=>res(p.coords),rej,{enableHighAccuracy:true,timeout:10000})});
+const dist=(a,b,c,d)=>{const R=6371000,r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function drawQR(){$("qr").textContent="";new QRCode($("qr"),{text:location.href.split("#")[0]+"#j-"+sid+"-"+cur.tok,width:200,height:200});$("tokv").textContent=cur.tok}
+const pushTok=()=>setDoc(doc(db,"sessions",sid,"secret","cur"),{tok:cur.tok,prev:cur.prev});
+$("start").onclick=async()=>{
+  const m=$("tMsg");m.textContent="";
+  const data={title:$("title").value.trim()||"محاضرة",teacher:user.uid,createdAt:Date.now(),open:true,rad:150};
+  if($("geo").checked){try{const c=await getPos();data.lat=c.latitude;data.lng=c.longitude}catch(e){m.textContent="فعّل صلاحية الموقع أو ألغِ التحقق منه";return}}
+  sid=rnd6();cur={tok:rnd6(),prev:""};
+  try{await setDoc(doc(db,"sessions",sid),data);await pushTok()}catch(e){m.textContent="لا تملك صلاحية الأستاذ (أضف بريدك في مجموعة teachers)";return}
+  $("setup").hidden=true;$("live").hidden=false;$("sidv").textContent=sid;drawQR();
+  unsub=onSnapshot(collection(db,"sessions",sid,"att"),s=>render(s.docs.map(d=>d.data())));
+  left=10;$("pb").style.width="100%";
+  timer=setInterval(()=>{left--;$("pb").style.width=left*10+"%";if(left<=0){left=10;cur={prev:cur.tok,tok:rnd6()};drawQR();pushTok().catch(()=>{})}},1000);
+};
+function render(rows){
+  rows.sort((a,b)=>a.at-b.at);const cnt={};rows.forEach(r=>cnt[r.dev]=(cnt[r.dev]||0)+1);
+  $("cnt").textContent=rows.length;const ul=$("list");ul.textContent="";
+  rows.forEach((r,i)=>{
+    const li=document.createElement("li"),box=document.createElement("div"),n=document.createElement("span"),e=document.createElement("small");
+    n.textContent=(i+1)+". "+r.name;e.textContent=r.email+" · "+new Date(r.at).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+    box.append(n,e);
+    if(cnt[r.dev]>1){const w=document.createElement("div");w.className="warn";w.textContent="⚠ نفس الجهاز سجّل أكثر من حساب";box.append(w)}
+    const x=document.createElement("button");x.className="x";x.textContent="✕";
+    x.onclick=()=>deleteDoc(doc(db,"sessions",sid,"att",r.uid)).catch(()=>{});
+    li.append(box,x);ul.append(li);
+  });
+}
+async function endSession(){
+  clearInterval(timer);timer=null;if(unsub)unsub();
+  try{await updateDoc(doc(db,"sessions",sid),{open:false})}catch(e){}
+  $("setup").hidden=false;$("live").hidden=true;
+}
+$("end").onclick=endSession;
+
+/* ---------- الطالب ---------- */
+async function join(){
+  const msg=$("msg"),c=$("jsid").value.trim(),t=$("jtok").value.trim();
+  const fail=x=>{msg.className="err";msg.textContent=x};
+  if(!/^\d{6}$/.test(c)||!/^\d{6}$/.test(t))return fail("أدخل الكودين (6 أرقام لكل منهما)");
+  try{
+    const s=await getDoc(doc(db,"sessions",c));
+    if(!s.exists()||!s.data().open)return fail("المحاضرة غير موجودة أو انتهت");
+    const d=s.data();let ds=null;
+    if(d.lat!=null){
+      let p;try{p=await getPos()}catch(e){return fail("فعّل الموقع لتأكيد وجودك في القاعة")}
+      ds=Math.round(dist(d.lat,d.lng,p.latitude,p.longitude));
+      if(ds>d.rad)return fail("أنت بعيد عن القاعة ("+ds+" م)");
+    }
+    try{await setDoc(doc(db,"sessions",c,"att",user.uid),{uid:user.uid,name:user.displayName,email:user.email,at:Date.now(),dev,dist:ds,tok:t})}
+    catch(e){return fail("الكود منتهي أو غير صحيح، امسح الرمز الحالي (أو سبق أن سجّلت)")}
+    msg.className="ok";msg.textContent="✓ تم تسجيل حضورك في: "+d.title;
+  }catch(e){fail("تعذّر التسجيل")}
+}
+$("join").onclick=join;
+function fromHash(){const m=location.hash.match(/^#j-(\d{6})-(\d{6})$/);if(m&&!isTeacher){$("jsid").value=m[1];$("jtok").value=m[2];join()}}
+
+function stopCam(){if(raf)cancelAnimationFrame(raf);raf=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("cam").hidden=true;$("camBtn").textContent="📷 فتح الكاميرا لمسح الـ QR"}
+$("camBtn").onclick=async()=>{
+  if(stream)return stopCam();
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}})}
+  catch(e){$("msg").className="err";$("msg").textContent="تعذّر فتح الكاميرا. اسمح بصلاحيتها أو اكتب الكودين يدويًا";return}
+  const v=$("cam");v.srcObject=stream;v.hidden=false;await v.play();$("camBtn").textContent="إيقاف الكاميرا";
+  const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+  const tick=()=>{
+    if(!stream)return;
+    if(v.readyState>=2&&v.videoWidth){
+      cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);
+      const im=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(im.data,im.width,im.height),k=r&&r.data.match(/#j-(\d{6})-(\d{6})$/);
+      if(k){$("jsid").value=k[1];$("jtok").value=k[2];stopCam();join();return}
+    }
+    raf=requestAnimationFrame(tick);
+  };
+  tick();
+};
+$("tBtn").onclick=()=>{$("tBox").hidden=!$("tBox").hidden};
+$("tOk").onclick=async()=>{
+  const c=$("tCode").value.trim(),m=$("tErr");m.textContent="";
+  if(!c)return;
+  let info="";
+  try{
+    await user.getIdToken(true);
+    const r=await user.getIdTokenResult();
+    info=" | verified="+r.claims.email_verified+" | email="+r.claims.email;
+    await setDoc(doc(db,"teachers",user.email.toLowerCase()),{code:c});
+  }catch(e){m.textContent="رُفض الطلب: "+(e.code||e.message)+info;return}
+  try{await afterAuth()}catch(e){m.textContent="تم الحفظ لكن حدث خطأ: "+(e.code||e.message)}
+};
+authUI();
+</script>
+</body>
+</html>
